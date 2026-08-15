@@ -1,5 +1,7 @@
-<html>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
 <head>
+	<meta charset="<?php bloginfo('charset'); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700" rel="stylesheet">
 	<link href="<?php bloginfo('template_url'); ?>/assets/vendor/nucleo/css/nucleo.css" rel="stylesheet">
@@ -8,7 +10,10 @@
 	<script src="<?php bloginfo('template_url'); ?>/assets/vendor/jquery/jquery.min.js"></script>
 	<script src="<?php bloginfo('template_url'); ?>/assets/vendor/bootstrap/bootstrap.min.js"></script>
 	<script src="<?php bloginfo('template_url'); ?>/assets/js/argon.min.js"></script>
-	<title><?php _e("404 - 找不到页面", "argon"); ?></title>
+	<title><?php echo esc_html(wp_get_document_title()); ?></title>
+	<?php if (function_exists('wp_robots')) { wp_robots(); } else { ?>
+		<meta name="robots" content="noindex, follow">
+	<?php } ?>
 	<script>
 		var darkmodeAutoSwitch = "<?php echo (get_option("argon_darkmode_autoswitch") == '' ? 'false' : get_option("argon_darkmode_autoswitch"));?>";
 		function setDarkmode(enable){
@@ -78,6 +83,30 @@
 			$("html").removeClass("amoled-dark");
 		}
 	</script>
+	<style>
+		body{
+			overflow: hidden;
+		}
+		html.darkmode .section-shaped .shape {
+			background: #262626;
+		}
+		html.darkmode .text-white {
+			opacity: .75;
+		}
+		html.darkmode .btn-white {
+			background: #424242;
+			border-color: #424242;
+			color: #eee;
+		}
+		html.darkmode .btn-info {
+			background: #0a7f94;
+			border-color: #0a7f94;
+			color: #eee;
+		}
+		html.darkmode.amoled-dark .section-shaped .shape {
+			background: #000;
+		}
+	</style>
 </head>
 <body>
 	<div class="position-relative">
@@ -97,7 +126,7 @@
 				<div class="col px-0">
 					<div class="row">
 						<div class="col-lg-6 col-sm-12">
-							<div class="display-1 text-white">404</div>
+							<h1 class="display-1 text-white">404</h1>
 							<p class="lead text-white">Page not found.<br><?php _e("这个页面不见了", "argon"); ?></p>
 							<div class="btn-wrapper">
 								<a href="javascript:window.history.back(-1);" ondragstart="return false;" class="btn btn-info btn-icon mb-3 mb-sm-0">
@@ -118,28 +147,3 @@
 	</div>
 </body>
 </html>
-
-<style>
-	body{
-		overflow: hidden;
-	}
-	html.darkmode .section-shaped .shape {
-		background: #262626;
-	}
-	html.darkmode .text-white {
-		opacity: .75;
-	}
-	html.darkmode .btn-white {
-		background: #424242;
-		border-color: #424242;
-		color: #eee;
-	}
-	html.darkmode .btn-info {
-		background: #0a7f94;
-		border-color: #0a7f94;
-		color: #eee;
-	}
-	html.darkmode.amoled-dark .section-shaped .shape {
-		background: #000;
-	}
-</style>

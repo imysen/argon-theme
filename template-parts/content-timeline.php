@@ -100,7 +100,7 @@
 					<div class='argon-timeline-node'>
 						<div class='argon-timeline-time'><?php echo mysql2date('m-d', $post -> post_date); ?></div>
 						<div class='argon-timeline-card card bg-gradient-secondary archive-timeline-title'>
-							<h1 class="post-title-style-default"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h1>
+							<h3 class="post-title-style-default"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
 						</div>
 					</div>
 					<?php

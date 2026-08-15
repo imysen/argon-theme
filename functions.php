@@ -119,65 +119,6 @@ if (version_compare($argon_last_version, $GLOBALS['theme_version'], '<' )){
 	}
 	update_option("argon_last_version", $GLOBALS['theme_version']);
 }
-
-
-//检测更新
-require_once(get_template_directory() . '/theme-update-checker/plugin-update-checker.php');
-$argon_update_source = get_option('argon_update_source');
-switch ($argon_update_source) {
-	case "stop":
-		break;
-    case "fastgit":
-	    $argonThemeUpdateChecker = Puc_v4_Factory::buildUpdateChecker(
-			'https://api.solstice23.top/argon/info.json?source=fastgit',
-			get_template_directory() . '/functions.php',
-			'argon'
-		);
-        break;
-    case "cfworker":
-	    $argonThemeUpdateChecker = Puc_v4_Factory::buildUpdateChecker(
-			'https://api.solstice23.top/argon/info.json?source=cfworker',
-			get_template_directory() . '/functions.php',
-			'argon'
-		);
-        break;
-	case "solstice23top":
-		$argonThemeUpdateChecker = Puc_v4_Factory::buildUpdateChecker(
-			'https://api.solstice23.top/argon/info.json?source=0',
-			get_template_directory() . '/functions.php',
-			'argon'
-		);
-		break;
-	case "github":
-    default:
-		$argonThemeUpdateChecker = Puc_v4_Factory::buildUpdateChecker(
-			'https://raw.githubusercontent.com/solstice23/argon-theme/master/info.json',
-			get_template_directory() . '/functions.php',
-			'argon'
-		);
-}
-
-//初次使用时发送安装量统计信息 (数据仅用于统计安装量)
-function post_analytics_info(){
-	if(function_exists('file_get_contents')){
-		$contexts = stream_context_create(
-			array(
-				'http' => array(
-					'method'=>"GET",
-					'header'=>"User-Agent: ArgonTheme\r\n"
-				)
-			)
-		);
-		$result = file_get_contents('http://api.solstice23.top/argon_analytics/index.php?domain=' . urlencode($_SERVER['HTTP_HOST']) . '&version='. urlencode($GLOBALS['theme_version']), false, $contexts);
-		update_option('argon_has_inited', 'true');
-		return $result;
-	}else{
-		update_option('argon_has_inited', 'true');
-	}
-}
-if (get_option('argon_has_inited') != 'true'){
-	post_analytics_info();
-}
 //时区修正
 if (get_option('argon_enable_timezone_fix') == 'true'){
 	date_default_timezone_set('UTC');
@@ -434,65 +375,6 @@ function session_init(){
 }
 session_init();
 //add_action('init', 'session_init');
-//页面 Description Meta
-function get_seo_description(){
-	global $post;
-	if (is_single() || is_page()){
-		if (get_the_excerpt() != ""){
-			return preg_replace('/ \[&hellip;]$/', '&hellip;', get_the_excerpt());
-		}
-		if (!post_password_required()){
-			return htmlspecialchars(mb_substr(str_replace("\n", '', strip_tags($post -> post_content)), 0, 50)) . "...";
-		}else{
-			return __("这是一个加密页面，需要密码来查看", 'argon');
-		}
-	}else{
-		return get_option('argon_seo_description');
-	}
-}
-//页面 Keywords
-function get_seo_keywords(){
-	if (is_single()){
-		global $post;
-		$tags = get_the_tags('', ',', '', $post -> ID);
-		if ($tags != null){
-			$res = "";
-			foreach ($tags as $tag){
-				if ($res != ""){
-					$res .= ",";
-				}
-				$res .= $tag -> name;
-			}
-			return $res;
-		}
-	}
-	if (is_category()){
-		return single_cat_title('', false);
-	}
-	if (is_tag()){
-		return single_tag_title('', false);
-	}
-	if (is_author()){
-		return get_the_author();
-	}
-	if (is_post_type_archive()){
-		return post_type_archive_title('', false);
-	}
-	if (is_tax()){
-		return single_term_title('', false);
-	}
-	return get_option('argon_seo_keywords');
-}
-//页面分享预览图
-function get_og_image(){
-	global $post;
-	$postID = $post -> ID;
-	$argon_first_image_as_thumbnail = get_post_meta($postID, 'argon_first_image_as_thumbnail', 'true');
-	if (has_post_thumbnail() || $argon_first_image_as_thumbnail == 'true'){
-		return argon_get_post_thumbnail($postID);
-	}
-	return '';
-}
 //页面浏览量
 function get_post_views($post_id){
 	$count_key = 'views';
@@ -3174,3 +3056,18 @@ function argon_login_page_style() {
 if (get_option('argon_enable_login_css') == 'true'){
 	add_action('login_head', 'argon_login_page_style');
 }
+
+// 原生 SEO 模块
+require_once get_template_directory() . '/inc/seo/bootstrap.php';
+
+// 替换 WordPress 默认 Emoji 资源地址
+function theme_wp_emoji_baseurl($url) {
+	return set_url_scheme('//sworg-cncdn.236668.xyz/images/core/emoji/16.0.1/svg/');
+}
+add_filter('emoji_url', 'theme_wp_emoji_baseurl');
+
+// WordPress 4.6 新增 SVG 格式资源
+function theme_wp_emoji_svgurl($url) {
+	return set_url_scheme('//sworg-cncdn.236668.xyz/images/core/emoji/16.0.1/svg/');
+}
+add_filter('emoji_svg_url', 'theme_wp_emoji_svgurl');

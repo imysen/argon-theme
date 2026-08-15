@@ -76,31 +76,6 @@
 	<?php }else{ ?>
 		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 	<?php } ?>
-	<meta property="og:site_name" content="<?php echo get_bloginfo('name');?>">
-	<meta property="og:title" content="<?php echo wp_get_document_title();?>">
-	<meta property="og:type" content="article">
-	<meta property="og:url" content="<?php echo home_url(add_query_arg(array(),$wp->request));?>">
-	<?php
-		$seo_description = get_seo_description();
-		if ($seo_description != ''){ ?>
-			<meta name="description" content="<?php echo $seo_description?>">
-			<meta property="og:description" content="<?php echo $seo_description?>">
-	<?php } ?>
-
-	<?php
-		$seo_keywords = get_seo_keywords();
-		if ($seo_keywords != ''){ ?>
-			<meta name="keywords" content="<?php echo get_seo_keywords();?>">
-	<?php } ?>
-
-	<?php
-		if (is_single() || is_page()){
-			$og_image = get_og_image();
-			if ($og_image != ''){ ?>
-				<meta property="og:image" content="<?php echo $og_image?>" />
-	<?php 	}
-		} ?>
-
 	<meta name="theme-color" content="<?php echo $themecolor; ?>">
 	<meta name="theme-color-rgb" content="<?php echo hex2str($themecolor); ?>">
 	<meta name="theme-color-origin" content="<?php echo $themecolor_origin; ?>">
@@ -117,8 +92,10 @@
 	<link rel="pingback" href="<?php echo esc_url( get_bloginfo( 'pingback_url' ) ); ?>">
 	<?php endif; ?>
 	<?php
+		$argon_style_file = get_template_directory() . '/style.css';
+		$argon_style_version = $GLOBALS['theme_version'] . '.' . (file_exists($argon_style_file) ? filemtime($argon_style_file) : '0');
 		wp_enqueue_style("argon_css_merged", $GLOBALS['assets_path'] . "/assets/argon_css_merged.css", null, $GLOBALS['theme_version']);
-		wp_enqueue_style("style", $GLOBALS['assets_path'] . "/style.css", null, $GLOBALS['theme_version']);
+		wp_enqueue_style("style", $GLOBALS['assets_path'] . "/style.css", null, $argon_style_version);
 		if (get_option('argon_disable_googlefont') != 'true') {wp_enqueue_style("googlefont", "//fonts.googleapis.com/css?family=Open+Sans:300,400,600,700|Noto+Serif+SC:300,600&display=swap");}
 		wp_enqueue_script("argon_js_merged", $GLOBALS['assets_path'] . "/assets/argon_js_merged.js", null, $GLOBALS['theme_version']);
 		wp_enqueue_script("argonjs", $GLOBALS['assets_path'] . "/assets/js/argon.min.js", null, $GLOBALS['theme_version']);
@@ -418,14 +395,15 @@
 	<?php
 		$banner_title = get_option('argon_banner_title') == '' ? get_bloginfo('name') : get_option('argon_banner_title');
 		$enable_banner_title_typing_effect = get_option('argon_enable_banner_title_typing_effect') != 'true' ? "false" : get_option('argon_enable_banner_title_typing_effect');
+		$banner_title_tag = is_home() ? 'h1' : 'div';
 	?>
 	<div id="banner_container" class="banner-container container text-center">
 		<?php if ($enable_banner_title_typing_effect != "true"){?>
-			<div class="banner-title text-white"><span class="banner-title-inner"><?php echo apply_filters('argon_banner_title_html', $banner_title); ?></span>
-			<?php echo get_option('argon_banner_subtitle') == '' ? '' : '<span class="banner-subtitle d-block">' . get_option('argon_banner_subtitle') . '</span>'; ?></div>
+			<<?php echo esc_attr($banner_title_tag); ?> class="banner-title text-white"><span class="banner-title-inner"><?php echo apply_filters('argon_banner_title_html', $banner_title); ?></span>
+			<?php echo get_option('argon_banner_subtitle') == '' ? '' : '<span class="banner-subtitle d-block">' . get_option('argon_banner_subtitle') . '</span>'; ?></<?php echo esc_attr($banner_title_tag); ?>>
 		<?php } else {?>
-			<div class="banner-title text-white" data-interval="<?php echo get_option('argon_banner_typing_effect_interval', 100); ?>"><span data-text="<?php echo $banner_title; ?>" class="banner-title-inner">&nbsp;</span>
-			<?php echo get_option('argon_banner_subtitle') == '' ? '' : '<span data-text="' . get_option('argon_banner_subtitle') . '" class="banner-subtitle d-block">&nbsp;</span>'; ?></div>
+			<<?php echo esc_attr($banner_title_tag); ?> class="banner-title text-white" data-interval="<?php echo esc_attr(get_option('argon_banner_typing_effect_interval', 100)); ?>"><span data-text="<?php echo esc_attr($banner_title); ?>" class="banner-title-inner">&nbsp;</span>
+			<?php echo get_option('argon_banner_subtitle') == '' ? '' : '<span data-text="' . esc_attr(get_option('argon_banner_subtitle')) . '" class="banner-subtitle d-block">&nbsp;</span>'; ?></<?php echo esc_attr($banner_title_tag); ?>>
 		<?php }?>
 	</div>
 	<?php if (get_option('argon_banner_background_url') != '') { ?>

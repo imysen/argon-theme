@@ -12,9 +12,9 @@
 			}
 		?>
 		<header class="post-header">
-			<h1 class="post-title-style-default">
+			<h2 class="post-title-style-default">
 				<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
-			</h1>
+			</h2>
 			<div class="post-meta">
 				<?php
 					$metaList = explode('|', get_option('argon_article_meta', 'time|views|comments|categories'));

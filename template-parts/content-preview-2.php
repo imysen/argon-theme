@@ -13,9 +13,9 @@
 	</header>
 
 	<div class="post-content-container">
-		<h1 class="post-title-style-default">
+		<h2 class="post-title-style-default">
 			<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
-		</h1>
+		</h2>
 		<?php
 			$trim_words_count = get_option('argon_trim_words_count', 175);
 		?>

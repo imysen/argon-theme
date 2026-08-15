@@ -1,24 +1,32 @@
-<?php 
+<?php
 /*
 Template Name: 说说
 */
-query_posts("post_type=shuoshuo&post_status=publish&posts_per_page=-1");
 ?>
 
 <?php get_header(); ?>
+<?php
+	$shuoshuo_query = new WP_Query(array(
+		'post_type'      => 'shuoshuo',
+		'post_status'    => 'publish',
+		'posts_per_page' => -1,
+		'no_found_rows'  => false,
+	));
+?>
 
 <div class="page-information-card-container">
 	<div class="page-information-card card bg-gradient-secondary shadow-lg border-0">
 		<div class="card-body">
-			<h3 class="text-black"><?php _e('说说', 'argon');?></h3>
-			<?php if (the_archive_description() != ''){ ?>
-				<p class="text-black mt-3">
-					<?php the_archive_description(); ?>
-				</p>
+			<h1 class="h3 text-black"><?php _e('说说', 'argon');?></h1>
+			<?php $archive_description = get_the_archive_description(); ?>
+			<?php if ($archive_description != ''){ ?>
+				<div class="text-black mt-3">
+					<?php echo wp_kses_post($archive_description); ?>
+				</div>
 			<?php } ?>
 			<p class="text-black mt-3 mb-0 opacity-8">
 				<i class="fa fa-quote-left mr-1"></i>
-				<?php echo wp_count_posts('shuoshuo','') -> publish; ?> <?php _e('条说说', 'argon');?>
+				<?php echo (int) $shuoshuo_query->found_posts; ?> <?php _e('条说说', 'argon');?>
 			</p>
 		</div>
 	</div>
@@ -28,15 +36,13 @@ query_posts("post_type=shuoshuo&post_status=publish&posts_per_page=-1");
 
 <div id="primary" class="content-area">
 	<main id="main" class="site-main" role="main">
-	<?php if ( have_posts() ) : ?>
+	<?php if ($shuoshuo_query->have_posts()) : ?>
 		<?php
-			while ( have_posts() ) :
-				the_post();
+			while ($shuoshuo_query->have_posts()) :
+				$shuoshuo_query->the_post();
 				get_template_part( 'template-parts/content', 'shuoshuo' );
 			endwhile;
-		?>
-		<?php
-			echo get_argon_formatted_paginate_links_for_all_platforms();
+			wp_reset_postdata();
 		?>
 		<?php
 	else :

@@ -898,6 +898,9 @@ html.no-banner.toolbar-blur #navbar-main.navbar-no-blur {
 }
 .banner-title {
 	font-size: 1.8em;
+	font-weight: inherit;
+	line-height: inherit;
+	margin: 0;
 	vertical-align: middle;
 	position: absolute;
 	top: 50%;
@@ -5318,8 +5321,8 @@ html.using-safari .friend-link-description:after {
 	position: relative;
 }
 
-.article-header-style-1 article h1.post-title-style-default:after,
-.article-header-style-2 article h1.post-title-style-default:before {
+.article-header-style-1 article .post-title-style-default:after,
+.article-header-style-2 article .post-title-style-default:before {
 	display: none !important;
 	content: none !important;
 }
@@ -5360,8 +5363,10 @@ html.using-safari .friend-link-description:after {
 	margin-bottom: 4px;
 }
 
-/* Force homepage/post list title colors (no thumbnail overlay) */
-.post .post-title-style-default,
-.post .post-title-style-default a {
+/* Keep card titles readable without overriding thumbnail-overlay links. */
+.post .post-title-style-default {
 	color: var(--color-text-deeper) !important;
+}
+.post .post-title-style-default > * {
+	color: inherit !important;
 }

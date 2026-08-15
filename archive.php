@@ -3,11 +3,12 @@
 <div class="page-information-card-container">
 	<div class="page-information-card card bg-gradient-secondary shadow-lg border-0">
 		<div class="card-body">
-			<h3 class="text-black">	<?php the_archive_title();?> </h3>
-			<?php if (the_archive_description() != ''){ ?>
-				<p class="text-black mt-3">
-					<?php the_archive_description(); ?>
-				</p>
+			<h1 class="h3 text-black"><?php the_archive_title(); ?></h1>
+			<?php $archive_description = get_the_archive_description(); ?>
+			<?php if ($archive_description != ''){ ?>
+				<div class="text-black mt-3">
+					<?php echo wp_kses_post($archive_description); ?>
+				</div>
 			<?php } ?>
 			<p class="text-black mt-3 mb-0 opacity-8">
 				<i class="fa fa-file-o mr-1"></i>

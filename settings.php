@@ -589,14 +589,7 @@ function themeoptions_page(){
 						<th><label><?php _e('网站描述 (Description Meta 标签)', 'argon');?></label></th>
 						<td>
 							<textarea type="text" rows="5" cols="100" name="argon_seo_description"><?php echo htmlspecialchars(get_option('argon_seo_description')); ?></textarea>
-							<p class="description"><?php _e('设置针对搜索引擎的 Description Meta 标签内容。', 'argon');?><br/><?php _e('在文章中，Argon 会自动根据文章内容生成描述。在其他页面中，Argon 将使用这里设置的内容。如不填，Argon 将不会在其他页面输出 Description Meta 标签。', 'argon');?></p>
-						</td>
-					</tr>
-					<tr>
-						<th><label><?php _e('搜索引擎关键词（Keywords Meta 标签）', 'argon');?></label></th>
-						<td>
-							<input type="text" class="regular-text" name="argon_seo_keywords" value="<?php echo get_option('argon_seo_keywords'); ?>"/>
-							<p class="description"><?php _e('设置针对搜索引擎使用的关键词（Keywords Meta 标签内容）。用英文逗号隔开。不设置则不输出该 Meta 标签。', 'argon');?></p>
+							<p class="description"><?php _e('保留为旧版首页描述回退值。标题、社交分享、结构化数据、索引策略和内容级 SEO 请在', 'argon');?> <a href="<?php echo esc_url(admin_url('themes.php?page=argon-seo')); ?>"><?php _e('Argon SEO', 'argon');?></a> <?php _e('中设置。', 'argon');?></p>
 						</td>
 					</tr>
 					<tr><th class="subtitle"><h2><?php _e('文章', 'argon');?></h2></th></tr>
@@ -1789,20 +1782,6 @@ window.pjaxLoaded = function(){
 						</td>
 					</tr>
 					<tr>
-						<th><label><?php _e('检测更新源', 'argon');?></label></th>
-						<td>
-							<select name="argon_update_source">
-								<?php $argon_update_source = get_option('argon_update_source'); ?>
-								<option value="github" <?php if ($argon_update_source=='github'){echo 'selected';} ?>>Github</option>
-								<option value="fastgit" <?php if ($argon_update_source=='fastgit'){echo 'selected';} ?>>Fastgit</option>
-								<option value="cfworker" <?php if ($argon_update_source=='cfworker'){echo 'selected';} ?>>CF Worker</option>
-								<option value="solstice23top" <?php if ($argon_update_source=='solstice23top'){echo 'selected';} ?>>solstice23.top</option>
-								<option value="stop" <?php if ($argon_update_source=='stop'){echo 'selected';} ?>><?php _e('暂停更新 (不推荐)', 'argon');?></option>
-							</select>
-							<p class="description"><?php _e('如更新主题速度较慢，可考虑更换更新源。', 'argon');?></p>
-						</td>
-					</tr>
-					<tr>
 						<th><label><?php _e('页脚附加内容', 'argon');?></label></th>
 						<td>
 							<select name="argon_hide_footer_author">
@@ -2142,7 +2121,6 @@ function argon_update_themeoptions(){
 		argon_update_option('argon_donate_qrcode_url');
 		argon_update_option('argon_hide_shortcode_in_preview');
 		argon_update_option('argon_show_thumbnail_in_banner_in_content_page');
-		argon_update_option('argon_update_source');
 		argon_update_option('argon_enable_into_article_animation');
 		argon_update_option('argon_disable_pjax_animation');
 		argon_update_option('argon_fab_show_darkmode_button');
@@ -2152,7 +2130,6 @@ function argon_update_themeoptions(){
 		argon_update_option('argon_theme_color');
 		argon_update_option_checkbox('argon_show_customize_theme_color_picker');
 		argon_update_option_allow_tags('argon_seo_description');
-		argon_update_option('argon_seo_keywords');
 		argon_update_option('argon_enable_mobile_scale');
 		argon_update_option('argon_page_background_url');
 		argon_update_option('argon_page_background_dark_url');

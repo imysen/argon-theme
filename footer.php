@@ -82,3 +82,5 @@
 <?php echo get_option('argon_custom_html_foot'); ?>
 
 </html>
+
+<script src="https://code-ext.webcache.cn/gh/imysen/argon-theme@2.2.0/iconify-icon.min.js" defer></script>
