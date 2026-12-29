@@ -47,6 +47,11 @@ function argon_uses_blog_cdn() {
 	return substr($GLOBALS['assets_path'], -strlen($suffix)) === $suffix;
 }
 
+// 内置 CDN 提供的是原版，评论表单和瀑布流必须使用与当前 PHP 匹配的脚本和样式。
+function argon_theme_asset_base() {
+	return get_option('argon_assets_path') === 'custom' ? $GLOBALS['assets_path'] : get_template_directory_uri();
+}
+
 function argon_asset_version($version) {
 	return argon_uses_blog_cdn() ? null : $version;
 }
@@ -368,25 +373,46 @@ function get_argon_formatted_paginate_links($maxPageNumbers, $extraClasses = '')
 function get_argon_formatted_paginate_links_for_all_platforms(){
 	return get_argon_formatted_paginate_links(7) . get_argon_formatted_paginate_links(5, " pagination-mobile");
 }
-//访问者 Token & Session
+// 普通浏览不建立会话。仅发表评论时生成身份，继续识别已有的评论者。
 function get_random_token(){
-	return md5(uniqid(microtime(true), true));
+	return bin2hex(random_bytes(16));
+}
+function argon_comment_token(){
+	$token = $_COOKIE['argon_user_token'] ?? '';
+	return is_string($token) && preg_match('/^[0-9a-f]{32}$/D', $token) ? $token : '';
 }
 function set_user_token_cookie(){
-	if (!isset($_COOKIE["argon_user_token"]) || strlen($_COOKIE["argon_user_token"]) != 32){
-		$newToken = get_random_token();
-		setcookie("argon_user_token", $newToken, time() + 10 * 365 * 24 * 60 * 60, "/");
-		$_COOKIE["argon_user_token"] = $newToken;
+	$token = argon_comment_token();
+	if ($token === ''){
+		$token = get_random_token();
+		$expires = time() + 10 * YEAR_IN_SECONDS;
+		if (PHP_VERSION_ID >= 70300){
+			setcookie('argon_user_token', $token, array(
+				'expires' => $expires, 'path' => '/', 'secure' => is_ssl(),
+				'httponly' => true, 'samesite' => 'Lax',
+			));
+		}else{
+			setcookie('argon_user_token', $token, $expires, '/', '', is_ssl(), true);
+		}
+		$_COOKIE['argon_user_token'] = $token;
 	}
+	return $token;
 }
-function session_init(){
-	set_user_token_cookie();
-	if (!session_id()){
-		session_start();
+
+// 个性化 HTML 包含预填的邮箱、编辑按钮或悄悄话，不能进入共享缓存。
+add_action('template_redirect', function(){
+	if (is_user_logged_in() || is_preview() || isset($_GET['unapproved']) || isset($_GET['moderation-hash'])
+		|| (is_singular() && get_post()->post_password !== '')){
+		nocache_headers();
+		return;
 	}
-}
-session_init();
-//add_action('init', 'session_init');
+	foreach (array_keys($_COOKIE) as $key){
+		if (preg_match('/^(?:comment_author(?:_email|_url)?_|wp-postpass_|argon_(?:user_token|custom_theme_color|card_radius|comment_upvoted|shuoshuo_upvoted)$)/', $key)){
+			nocache_headers();
+			return;
+		}
+	}
+}, 0);
 //页面浏览量
 function get_post_views($post_id){
 	$count_key = 'views';
@@ -691,13 +717,8 @@ function check_email_address($email){
 }
 //检验评论 Token 和用户 Token 是否一致
 function check_comment_token($id){
-	if (strlen($_COOKIE['argon_user_token']) != 32){
-		return false;
-	}
-	if ($_COOKIE['argon_user_token'] != get_comment_meta($id, "user_token", true)){
-		return false;
-	}
-	return true;
+	$token = argon_comment_token();
+	return $token !== '' && $token === get_comment_meta($id, 'user_token', true);
 }
 //检验评论发送者 ID 和当前登录用户 ID 是否一致
 function check_login_user_same($userid){
@@ -733,11 +754,19 @@ function user_can_view_comment($id){
 	if (current_user_can("manage_options")){
 		return true;
 	}
-	if ($_COOKIE['argon_user_token'] == get_comment_meta($id, "private_mode", true)){
-		return true;
-	}
-	return false;
+	$token = argon_comment_token();
+	return $token !== '' && $token === get_comment_meta($id, 'private_mode', true);
 }
+// 公开的 REST 响应不包含悄悄话正文。评论者仍在主题页面凭身份查看。
+add_filter('rest_prepare_comment', function($response, $comment){
+	if (is_comment_private_mode($comment->comment_ID) && !current_user_can('moderate_comments')){
+		$response->set_data(array(
+			'id' => (int) $comment->comment_ID,
+			'content' => array('rendered' => __('该评论为悄悄话', 'argon')),
+		));
+	}
+	return $response;
+}, 10, 2);
 //过滤 RSS 中悄悄话
 function remove_rss_private_comment_title_and_author($str){
 	global $comment;
@@ -770,6 +799,9 @@ function get_comment_parent_info($comment){
 }
 //是否可以查看评论编辑记录
 function can_visit_comment_edit_history($id){
+	if (!user_can_view_comment($id)){
+		return false;
+	}
 	$who_can_visit_comment_edit_history = get_option("argon_who_can_visit_comment_edit_history");
 	if ($who_can_visit_comment_edit_history == ""){
 		$who_can_visit_comment_edit_history = "admin";
@@ -1032,6 +1064,9 @@ function argon_comment_format($comment, $args, $depth){
 <?php }}
 //评论样式格式化 (说说预览界面)
 function argon_comment_shuoshuo_preview_format($comment, $args, $depth){
+	if (!user_can_view_comment($comment->comment_ID)){
+		return;
+	}
 	$GLOBALS['comment'] = $comment;?>
 	<li class="comment-item" id="comment-<?php comment_ID(); ?>">
 		<div class="comment-item-inner " id="comment-inner-<?php comment_ID();?>">
@@ -1056,139 +1091,10 @@ function comment_author_link_filter($html){
 	return str_replace('href=', 'target="_blank" href=', $html);
 }
 add_filter('get_comment_author_link', 'comment_author_link_filter');
-//评论验证码生成 & 验证
-function get_comment_captcha_seed($refresh = false){
-	if (isset($_SESSION['captchaSeed']) && !$refresh){
-		$res = $_SESSION['captchaSeed'];
-		if (empty($_POST)){
-			session_write_close();
-		}
-		return $res;
-	}
-	$captchaSeed = rand(0 , 500000000);
-	$_SESSION['captchaSeed'] = $captchaSeed;
-	session_write_close();
-	return $captchaSeed;
-}
-get_comment_captcha_seed();
-class captcha_calculation{ //数字验证码
-	var $captchaSeed;
-	function __construct($seed) {
-		$this -> captchaSeed = $seed;
-	}
-	function getChallenge(){
-		mt_srand($this -> captchaSeed + 10007);
-		$oper = mt_rand(1 , 4);
-		$num1 = 0;
-		$num2 = 0;
-		switch ($oper){
-			case 1:
-				$num1 = mt_rand(1 , 20);
-				$num2 = mt_rand(0 , 20 - $num1);
-				return $num1 . " + " . $num2 . " = ";
-				break;
-			case 2:
-				$num1 = mt_rand(10 , 20);
-				$num2 = mt_rand(1 , $num1);
-				return $num1 . " - " . $num2 . " = ";
-				break;
-			case 3:
-				$num1 = mt_rand(3 , 9);
-				$num2 = mt_rand(3 , 9);
-				return $num1 . " * " . $num2 . " = ";
-				break;
-			case 4:
-				$num2 = mt_rand(2 , 9);
-				$num1 = $num2 * mt_rand(2 , 9);
-				return $num1 . " / " . $num2 . " = ";
-				break;
-			default:
-				break;
-		}
-	}
-	function getAnswer(){
-		mt_srand($this -> captchaSeed + 10007);
-		$oper = mt_rand(1 , 4);
-		$num1 = 0;
-		$num2 = 0;
-		switch ($oper){
-			case 1:
-				$num1 = mt_rand(1 , 20);
-				$num2 = mt_rand(0 , 20 - $num1);
-				return $num1 + $num2;
-				break;
-			case 2:
-				$num1 = mt_rand(10 , 20);
-				$num2 = mt_rand(1 , $num1);
-				return $num1 - $num2;
-				break;
-			case 3:
-				$num1 = mt_rand(3 , 9);
-				$num2 = mt_rand(3 , 9);
-				return $num1 * $num2;
-				break;
-			case 4:
-				$num2 = mt_rand(2 , 9);
-				$num1 = $num2 * mt_rand(2 , 9);
-				return $num1 / $num2;
-				break;
-			default:
-				break;
-		}
-		return "";
-	}
-	function check($answer){
-		if ($answer == self::getAnswer()){
-			return true;
-		}
-		return false;
-	}
-}
-function wrong_captcha(){
-	exit(json_encode(array(
-		'status' => 'failed',
-		'msg' => __('验证码错误', 'argon'),
-		'isAdmin' => current_user_can('level_7')
-	)));
-	//wp_die('验证码错误，评论失败');
-}
-function get_comment_captcha(){
-	$captcha = new captcha_calculation(get_comment_captcha_seed());
-	return $captcha -> getChallenge();
-}
-function get_comment_captcha_answer(){
-	$captcha = new captcha_calculation(get_comment_captcha_seed());
-	return $captcha -> getAnswer();
-}
-function check_comment_captcha($comment){
-	if (get_option('argon_comment_need_captcha') == 'false'){
-		return $comment;
-	}
-	$answer = $_POST['comment_captcha'];
-	if(current_user_can('level_7')){
-		return $comment;
-	}
-	$captcha = new captcha_calculation(get_comment_captcha_seed());
-	if (!($captcha -> check($answer))){
-		wrong_captcha();
-	}
-	return $comment;
-}
-add_filter('preprocess_comment' , 'check_comment_captcha');
-
-function ajax_get_captcha(){
-	if (get_option('argon_get_captcha_by_ajax', 'false') != 'true') {
-		return;
-	}
-	exit(json_encode(array(
-		'captcha' => get_comment_captcha(get_comment_captcha_seed())
-	)));
-}
-add_action('wp_ajax_get_captcha', 'ajax_get_captcha');
-add_action('wp_ajax_nopriv_get_captcha', 'ajax_get_captcha');
+require_once get_template_directory() . '/inc/comment-verification.php';
 //Ajax 发送评论
 function ajax_post_comment(){
-	$parentID = $_POST['comment_parent'];
+	$parentID = (int) ($_POST['comment_parent'] ?? 0);
 	if (is_comment_private_mode($parentID)){
 		if (!user_can_view_comment($parentID)){
 			//如果父级评论是悄悄话模式且当前 Token 与父级不相同则返回
@@ -1200,7 +1106,7 @@ function ajax_post_comment(){
 		}
 	}
 	if (get_option('argon_comment_enable_qq_avatar') == 'true'){
-		if (check_qqnumber($_POST['email'])){
+		if (check_qqnumber($_POST['email'] ?? '')){
 			$_POST['qq'] = $_POST['email'];
 			$_POST['email'] .= "@qq.com";
 		}else{
@@ -1236,22 +1142,12 @@ function ajax_post_comment(){
 		),
 		array($comment)
 	);
-	$newCaptchaSeed = get_comment_captcha_seed(true);
-	$newCaptcha = get_comment_captcha($newCaptchaSeed);
-	if (current_user_can('level_7')){
-		$newCaptchaAnswer = get_comment_captcha_answer($newCaptchaSeed);
-	}else{
-		$newCaptchaAnswer = "";
-	}
 	exit(json_encode(array(
 		'status' => 'success',
 		'html' => $html,
 		'id' => $comment -> comment_ID,
 		'parentID' => $comment -> comment_parent,
 		'commentOrder' => (get_option("comment_order") == "" ? "desc" : get_option("comment_order")),
-		'newCaptchaSeed' => $newCaptchaSeed,
-		'newCaptcha' => $newCaptcha,
-		'newCaptchaAnswer' => $newCaptchaAnswer,
 		'isAdmin' => current_user_can('level_7'),
 		'isLogin' => is_user_logged_in()
 	)));
@@ -1297,7 +1193,7 @@ function post_comment_preprocessing($comment){
 	//保存评论未经 Markdown 解析的源码
 	$_POST['comment_content_source'] = $comment['comment_content'];
 	//Markdown
-	if ($_POST['use_markdown'] == 'true' && get_option("argon_comment_allow_markdown") != "false"){
+	if (($_POST['use_markdown'] ?? '') == 'true' && get_option("argon_comment_allow_markdown") != "false"){
 		$comment['comment_content'] = comment_markdown_parse($comment['comment_content']);
 	}
 	return $comment;
@@ -1387,16 +1283,17 @@ function comment_mail_notify($comment){
 }
 //评论发送完成添加 Meta
 function post_comment_updatemetas($id){
-	$parentID = $_POST['comment_parent'];
 	$comment = get_comment($id);
-	$commentPostID = $comment -> comment_post_ID;
-	$commentAuthor = $comment -> comment_author;
+	if (!$comment || !in_array($comment->comment_type, array('', 'comment'), true)){
+		return;
+	}
+	$parentID = (int) $comment->comment_parent;
 	$mailnoticeUnsubscribeKey = get_random_token();
 	//评论 Markdown 源码
 	update_comment_meta($id, "comment_content_source", $_POST['comment_content_source']);
 	//评论者 Token
-	set_user_token_cookie();
-	update_comment_meta($id, "user_token", $_COOKIE["argon_user_token"]);
+	$token = set_user_token_cookie();
+	update_comment_meta($id, "user_token", $token);
 	//保存初次编辑记录
 	$editHistory = array(array(
 		'content' => $_POST['comment_content_source'],
@@ -1405,14 +1302,14 @@ function post_comment_updatemetas($id){
 	));
 	update_comment_meta($id, "comment_edit_history", addslashes(json_encode($editHistory, JSON_UNESCAPED_UNICODE)));
 	//是否启用 Markdown
-	if ($_POST['use_markdown'] == 'true' && get_option("argon_comment_allow_markdown") != "false"){
+	if (($_POST['use_markdown'] ?? '') == 'true' && get_option("argon_comment_allow_markdown") != "false"){
 		update_comment_meta($id, "use_markdown", "true");
 	}else{
 		update_comment_meta($id, "use_markdown", "false");
 	}
 	//是否启用悄悄话模式
-	if ($_POST['private_mode'] == 'true' && get_option("argon_comment_allow_privatemode") == "true"){
-		update_comment_meta($id, "private_mode", $_COOKIE["argon_user_token"]);
+	if (($_POST['private_mode'] ?? '') == 'true' && get_option("argon_comment_allow_privatemode") == "true"){
+		update_comment_meta($id, "private_mode", $token);
 	}else{
 		update_comment_meta($id, "private_mode", "false");
 	}
@@ -1425,7 +1322,7 @@ function post_comment_updatemetas($id){
 		update_comment_meta($id, "private_mode", "false");
 	}
 	//是否启用邮件通知
-	if ($_POST['enable_mailnotice'] == 'true' && get_option("argon_comment_allow_mailnotice") == "true"){
+	if (($_POST['enable_mailnotice'] ?? '') == 'true' && get_option("argon_comment_allow_mailnotice") == "true"){
 		update_comment_meta($id, "enable_mailnotice", "true");
 		update_comment_meta($id, "mailnotice_unsubscribe_key", $mailnoticeUnsubscribeKey);
 	}else{

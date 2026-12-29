@@ -8,7 +8,7 @@
 			</div>
 		</div>
 		<?php
-			$argon_script = $GLOBALS['assets_path'] . '/argontheme.js';
+			$argon_script = argon_theme_asset_base() . '/argontheme.js';
 			if (!argon_uses_blog_cdn()) {
 				$argon_script = add_query_arg('ver', $GLOBALS['theme_version'], $argon_script);
 			}

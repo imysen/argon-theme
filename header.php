@@ -96,7 +96,7 @@
 		$argon_style_version = $GLOBALS['theme_version'] . '.' . (file_exists($argon_style_file) ? filemtime($argon_style_file) : '0');
 		$argon_asset_version = argon_asset_version($GLOBALS['theme_version']);
 		wp_enqueue_style("argon_css_merged", $GLOBALS['assets_path'] . "/assets/argon_css_merged.css", null, $argon_asset_version);
-		wp_enqueue_style("style", $GLOBALS['assets_path'] . "/style.css", null, argon_asset_version($argon_style_version));
+		wp_enqueue_style("style", argon_theme_asset_base() . "/style.css", null, argon_asset_version($argon_style_version));
 		if (get_option('argon_disable_googlefont') != 'true') {wp_enqueue_style("googlefont", "//fonts.googleapis.com/css?family=Open+Sans:300,400,600,700|Noto+Serif+SC:300,600&display=swap");}
 		wp_enqueue_script("argon_js_merged", $GLOBALS['assets_path'] . "/assets/argon_js_merged.js", null, $argon_asset_version);
 		wp_enqueue_script("argonjs", $GLOBALS['assets_path'] . "/assets/js/argon.min.js", null, $argon_asset_version);

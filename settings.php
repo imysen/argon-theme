@@ -1321,25 +1321,31 @@ window.pjaxLoaded = function(){
 						</td>
 					</tr>
 					<tr>
-						<th><label><?php _e('评论是否需要验证码', 'argon');?></label></th>
+						<th><label for="argon_verification_mode"><?php _e('评论验证', 'argon');?></label></th>
 						<td>
-							<select name="argon_comment_need_captcha">
-								<?php $argon_comment_need_captcha = get_option('argon_comment_need_captcha'); ?>
-								<option value="true" <?php if ($argon_comment_need_captcha=='true'){echo 'selected';} ?>><?php _e('需要', 'argon');?></option>
-								<option value="false" <?php if ($argon_comment_need_captcha=='false'){echo 'selected';} ?>><?php _e('不需要', 'argon');?></option>
+							<?php $verification = argon_verification_mode(); ?>
+							<select id="argon_verification_mode" name="argon_verification_mode">
+								<option value="off" <?php selected($verification, 'off'); ?>><?php _e('关闭', 'argon');?></option>
+								<option value="math" <?php selected($verification, 'math'); ?>><?php _e('算术验证码', 'argon');?></option>
+								<option value="live" <?php selected($verification, 'live'); ?>>Cloudflare Turnstile</option>
+								<?php if (argon_turnstile_can_test()) { ?>
+									<option value="test" <?php selected($verification, 'test'); ?>><?php _e('Turnstile 本地测试', 'argon');?></option>
+								<?php } ?>
 							</select>
-							<p class="description"></p>
+							<p class="description"><?php _e('拥有评论审核权限的用户无需验证。切换验证方式后，请刷新 CDN 中的页面缓存。', 'argon');?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><label><?php _e('使用 Ajax 获取评论验证码', 'argon');?></label></th>
+						<th><label for="argon_turnstile_site_key">Turnstile Site Key</label></th>
+						<td><input id="argon_turnstile_site_key" class="regular-text" name="argon_turnstile_site_key" type="text" value="<?php echo esc_attr(get_option('argon_turnstile_site_key', '')); ?>" autocomplete="off"></td>
+					</tr>
+					<tr>
+						<th><label for="argon_turnstile_secret">Turnstile Secret Key</label></th>
 						<td>
-							<select name="argon_get_captcha_by_ajax">
-								<?php $argon_get_captcha_by_ajax = get_option('argon_get_captcha_by_ajax'); ?>
-								<option value="false" <?php if ($argon_get_captcha_by_ajax=='false'){echo 'selected';} ?>><?php _e('禁用', 'argon');?></option>
-								<option value="true" <?php if ($argon_get_captcha_by_ajax=='true'){echo 'selected';} ?>><?php _e('启用', 'argon');?></option>
-							</select>
-							<p class="description"><?php _e('如果使用了 CDN 缓存，验证码不会刷新，请开启此选项，否则请不要开启。', 'argon');?></p>
+							<input id="argon_turnstile_secret" class="regular-text" name="argon_turnstile_secret" type="password" autocomplete="new-password" placeholder="<?php echo get_option('argon_turnstile_secret') ? esc_attr__('已保存，留空不更改', 'argon') : esc_attr__('尚未配置', 'argon'); ?>">
+							<label><input type="checkbox" name="argon_turnstile_clear" value="1"> <?php _e('清除已保存的密钥', 'argon'); ?></label>
+							<p class="description"><?php _e('Secret Key 不会显示或导出。正式环境请使用与本站域名匹配的组件。', 'argon');?></p>
+							<button type="submit" class="button" name="argon_save_verification_only" value="1"><?php _e('仅保存评论验证设置', 'argon'); ?></button>
 						</td>
 					</tr>
 					<tr>
@@ -2030,7 +2036,7 @@ window.pjaxLoaded = function(){
 				value = getInputValue($(this));
 				json[name] = value;
 			};
-			$("#main_form > .form-table input:not([name='submit']) , #main_form > .form-table select , #main_form > .form-table textarea").each(function(){
+			$("#main_form > .form-table input:not([name='submit']):not([name='argon_turnstile_secret']):not([name='argon_turnstile_clear']) , #main_form > .form-table select , #main_form > .form-table textarea").each(function(){
 				name = $(this).attr("name");
 				value = getInputValue($(this));
 				json[name] = value;
@@ -2043,6 +2049,7 @@ window.pjaxLoaded = function(){
 			}
 			let info = "";
 			for (let name in json){
+				if (name === "argon_turnstile_secret" || name === "argon_turnstile_clear") continue;
 				try{
 					if ($("*[name='" + name + "']").length == 0){
 						throw "Input Not Found";
@@ -2092,7 +2099,14 @@ function argon_update_themeoptions(){
 			return;
 		}
 		$nonce = $_POST['argon_update_themeoptions_nonce'];
-		if (!wp_verify_nonce($nonce, 'argon_update_themeoptions')){
+		if (!current_user_can('edit_theme_options') || !wp_verify_nonce($nonce, 'argon_update_themeoptions')){
+			return;
+		}
+		$verification = argon_save_verification_settings();
+		if (is_wp_error($verification)){
+			wp_die(esc_html($verification->get_error_message()), '', array('response' => 400, 'back_link' => true));
+		}
+		if (isset($_POST['argon_save_verification_only'])){
 			return;
 		}
 		//配置项
@@ -2136,8 +2150,6 @@ function argon_update_themeoptions(){
 		argon_update_option('argon_page_background_opacity');
 		argon_update_option('argon_page_background_banner_style');
 		argon_update_option('argon_hide_name_email_site_input');
-		argon_update_option('argon_comment_need_captcha');
-		argon_update_option('argon_get_captcha_by_ajax');
 		argon_update_option('argon_hide_footer_author');
 		argon_update_option('argon_card_radius');
 		argon_update_option('argon_comment_avatar_vcenter');

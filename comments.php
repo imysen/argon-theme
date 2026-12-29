@@ -11,12 +11,12 @@
 		<?php $enable_qq_avatar = get_option('argon_comment_enable_qq_avatar'); ?>
 		<?php
 			$current_commenter = wp_get_current_commenter();
-			$commentCaptchaSeed = get_comment_captcha_seed();
+			$verification = argon_verification_for_user();
 			if ($enable_qq_avatar == 'true'){
 				$current_commenter['comment_author_email'] = str_replace("@avatarqq.com", "", $current_commenter['comment_author_email']);
 			}
 		?>
-		<div id="post_comment" class="card shadow-sm <?php if (is_user_logged_in()) {echo("logged");}?><?php if (!$name_and_email_required) {echo(" no-need-name-email");}?><?php if (get_option('argon_comment_need_captcha') == 'false') {echo(" no-need-captcha");}?><?php if ($enable_qq_avatar == 'true') {echo(" enable-qq-avatar");}?>">
+		<div id="post_comment" class="card shadow-sm <?php if (is_user_logged_in()) {echo("logged");}?><?php if (!$name_and_email_required) {echo(" no-need-name-email");}?><?php if ($verification === 'off') {echo(" no-need-captcha");}?><?php if ($enable_qq_avatar == 'true') {echo(" enable-qq-avatar");}?>">
 			<div class="card-body">
 				<h2 class="post-comment-title">
 					<i class="fa fa-commenting"></i>
@@ -38,30 +38,9 @@
 						</div>
 					</div>
 					<?php
-						$col1_class = "col-md-4";
-						$col2_class = "col-md-5";
-						$col3_class = "col-md-3";
-						if ((get_option('argon_hide_name_email_site_input') == 'true') && ($name_and_email_required != true)){
-							if (get_option('argon_comment_need_captcha') == 'false'){
-								$col1_class = "d-none";
-								$col2_class = "d-none";
-								$col3_class = "d-none";
-							}else{
-								$col1_class = "d-none";
-								$col2_class = "d-none";
-								$col3_class = "col-md-12";
-							}
-						}else{
-							if (get_option('argon_comment_need_captcha') == 'false'){
-								$col1_class = "col-md-6";
-								$col2_class = "col-md-6";
-								$col3_class = "d-none";
-							}else{
-								$col1_class = "col-md-4";
-								$col2_class = "col-md-5";
-								$col3_class = "col-md-3";
-							}
-						}
+						$hide_identity = get_option('argon_hide_name_email_site_input') === 'true' && !$name_and_email_required;
+						$col1_class = $hide_identity ? 'd-none' : ($verification === 'math' ? 'col-md-4' : 'col-md-6');
+						$col2_class = $hide_identity ? 'd-none' : ($verification === 'math' ? 'col-md-5' : 'col-md-6');
 					?>
 					<div class="row hide-on-comment-editing" style="margin-bottom: -10px;">
 						<div class="<?php echo $col1_class;?>">
@@ -84,41 +63,26 @@
 								</div>
 							</div>
 						</div>
-						<div class="<?php echo $col3_class;?>">
+						<?php if ($verification === 'math') { ?>
+						<div class="<?php echo $hide_identity ? 'col-md-12' : 'col-md-3'; ?>">
 							<div class="form-group">
-								<div class="input-group input-group-alternative mb-4 post-comment-captcha-container" captcha="<?php echo get_comment_captcha($commentCaptchaSeed);?>">
+								<div class="input-group input-group-alternative mb-4 post-comment-captcha-container">
 									<div class="input-group-prepend">
 										<span class="input-group-text"><i class="fa fa-key"></i></span>
 									</div>
-									<input id="post_comment_captcha" class="form-control" placeholder="<?php _e('验证码', 'argon');?>" type="text" <?php if (current_user_can('level_7')) {echo('value="' . get_comment_captcha_answer($commentCaptchaSeed) . '" disabled');}?>>
-									<style>
-										.post-comment-captcha-container:before{
-											content: attr(captcha);
-										}
-									</style>
-									<?php if (get_option('argon_get_captcha_by_ajax', 'false') == 'true') {?>
-										<script>
-											$(".post-comment-captcha-container").attr("captcha", "Loading...");
-											$.ajax({
-												url : argonConfig.wp_path + "wp-admin/admin-ajax.php",
-												type : "POST",
-												dataType : "json",
-												data : {
-													action: "get_captcha",
-												},
-												success : function(result){
-													$(".post-comment-captcha-container").attr("captcha", result['captcha']);
-												},
-												error : function(xhr){
-													$(".post-comment-captcha-container").attr("captcha", "<?php _e('获取验证码失败', 'argon');?>");
-												}
-											});
-										</script>
-									<?php } ?>
+									<input id="post_comment_captcha" class="form-control" placeholder="<?php _e('验证码', 'argon');?>" inputmode="numeric" autocomplete="off" type="text">
 								</div>
 							</div>
 						</div>
+						<?php } ?>
 					</div>
+					<?php if (in_array($verification, array('live', 'test'), true)) { ?>
+						<div id="argon-turnstile" class="hide-on-comment-editing mb-3" data-sitekey="<?php echo esc_attr(argon_turnstile_site_key()); ?>">
+							<div class="argon-challenge"></div>
+							<span role="status"></span>
+							<button type="button" class="btn btn-sm btn-outline-primary" hidden><?php _e('重试', 'argon'); ?></button>
+						</div>
+					<?php } ?>
 					<div class="row hide-on-comment-editing" id="post_comment_extra_input" style="display: none";>
 						<div class="col-md-12" style="margin-bottom: -10px;">
 							<div class="form-group">
@@ -176,7 +140,6 @@
 							<?php } ?>
 						</div>
 					</div>
-					<input id="post_comment_captcha_seed" value="<?php echo $commentCaptchaSeed;?>" style="display: none;"></input>
 					<input id="post_comment_post_id" value="<?php echo get_the_ID();?>" style="display: none;"></input>
 				</form>
 			</div>

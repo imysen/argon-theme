@@ -40,6 +40,11 @@ translation['en_US'] = {
 	"网站格式错误 (不是 http(s):// 开头)": "Website URL format error",
 	"验证码未输入": "CAPTCHA cannot be empty",
 	"验证码格式错误": "Incorrect CAPTCHA format",
+	"请先完成人机验证。": "Complete the verification first.",
+	"正在加载人机验证…": "Loading verification…",
+	"人机验证加载失败，请重试。": "Verification could not load. Try again.",
+	"暂时无法完成人机验证，请联系站点管理员。": "Verification is unavailable. Contact the site administrator.",
+	"加载失败，请重新点击。": "Unable to load the question. Focus to retry.",
 	"评论格式错误": "Comment format error",
 	"发送中": "Sending",
 	"正在发送": "Sending",
@@ -110,6 +115,11 @@ translation['ru_RU'] = {
 	"网站格式错误 (不是 http(s):// 开头)": "Сайт ошибка формата URL-адреса ",
 	"验证码未输入": "Вы не решили капчу",
 	"验证码格式错误": "Ошибка проверки капчи",
+	"请先完成人机验证。": "Пройдите проверку.",
+	"正在加载人机验证…": "Загрузка проверки…",
+	"人机验证加载失败，请重试。": "Не удалось загрузить проверку. Повторите попытку.",
+	"暂时无法完成人机验证，请联系站点管理员。": "Проверка недоступна. Обратитесь к администратору.",
+	"加载失败，请重新点击。": "Ошибка загрузки. Нажмите для повтора.",
 	"评论格式错误": "Неправильный формат комментария",
 	"发送中": "Отправка",
 	"正在发送": "Отправка",
@@ -166,6 +176,11 @@ translation['zh_TW'] = {
 	"网站格式错误 (不是 http(s):// 开头)": "網站格式錯誤 (不是 http(s):// 開頭)",
 	"验证码未输入": "驗證碼未輸入",
 	"验证码格式错误": "驗證碼格式錯誤",
+	"请先完成人机验证。": "請先完成人機驗證。",
+	"正在加载人机验证…": "正在載入人機驗證…",
+	"人机验证加载失败，请重试。": "人機驗證載入失敗，請重試。",
+	"暂时无法完成人机验证，请联系站点管理员。": "暫時無法完成人機驗證，請聯絡網站管理員。",
+	"加载失败，请重新点击。": "載入失敗，請重新點選。",
 	"评论格式错误": "評論格式錯誤",
 	"发送中": "發送中",
 	"正在发送": "正在發送",
@@ -472,91 +487,116 @@ if (argonConfig.headroom == "true"){
 }
 
 /*瀑布流布局*/
-function waterflowInit() {
-	if (argonConfig.waterflow_columns == "1") {
+let waterflowFrame = null;
+let waterflowContainer = null;
+let waterflowObserver = null;
+let waterflowItems = new Set();
+
+function scheduleWaterflowLayout() {
+	if (waterflowFrame !== null) return;
+	waterflowFrame = requestAnimationFrame(function() {
+		waterflowFrame = null;
+		waterflowLayout();
+	});
+}
+
+function waterflowMediaChanged(event) {
+	if (event.target.matches("img, iframe")) scheduleWaterflowLayout();
+}
+
+function disconnectWaterflow() {
+	if (waterflowFrame !== null) cancelAnimationFrame(waterflowFrame);
+	waterflowFrame = null;
+	if (waterflowObserver) waterflowObserver.disconnect();
+	if (waterflowContainer) {
+		waterflowContainer.removeEventListener("load", waterflowMediaChanged, true);
+		waterflowContainer.removeEventListener("error", waterflowMediaChanged, true);
+	}
+	waterflowContainer = null;
+	waterflowItems.clear();
+}
+
+function waterflowLayout() {
+	const container = document.querySelector("#main.article-list");
+	if (!container) {
+		disconnectWaterflow();
+		$("#primary").removeClass("waterflow");
 		return;
 	}
-	$("#main.article-list img").each(function(index, ele){
-		ele.onload = function(){
-			waterflowInit();
-		}
-	});
-	let columns;
-	if (argonConfig.waterflow_columns == "2and3") {
-		if ($("#main").outerWidth() > 1000) {
-			columns = 3;
-		} else {
-			columns = 2;
-		}
-	}else{
-		columns = parseInt(argonConfig.waterflow_columns);
+	if (container !== waterflowContainer) {
+		disconnectWaterflow();
+		$("#primary").addClass("waterflow");
+		waterflowContainer = container;
+		container.addEventListener("load", waterflowMediaChanged, true);
+		container.addEventListener("error", waterflowMediaChanged, true);
+		if (waterflowObserver) waterflowObserver.observe(container);
 	}
-	if ($("#main").outerWidth() < 650 && columns == 2) {
-		columns = 1;
-	}else if ($("#main").outerWidth() < 800 && columns == 3) {
-		columns = 1;
+	if (container.classList.contains("post-list-pjax-loading")) return;
+
+	const items = Array.from(container.querySelectorAll("article.post:not(.no-results), .shuoshuo-preview-container"));
+	if (waterflowObserver) {
+		const next = new Set(items);
+		waterflowItems.forEach(item => {
+			if (!next.has(item)) waterflowObserver.unobserve(item);
+		});
+		items.forEach(item => {
+			if (!waterflowItems.has(item)) waterflowObserver.observe(item);
+		});
+		waterflowItems = next;
 	}
 
-	let heights = [0, 0, 0];
-	function getMinHeightPosition(){
-		let res = 0, minn = 2147483647;
-		for (var i = 0; i < columns; i++) {
-			if (heights[i] < minn) {
-				minn = heights[i];
-				res = i;
-			}
+	const width = container.clientWidth;
+	const mode = argonConfig.waterflow_columns;
+	let columns = mode === "2and3" ? (width > 1000 ? 3 : 2) : Number(mode);
+	if ((columns === 2 && width < 650) || (columns === 3 && width < 800)) columns = 1;
+	columns = Math.min(columns, items.length);
+	let placeholder = container.querySelector(".waterflow-placeholder");
+	if (!(columns > 1)) {
+		if (container.classList.contains("waterflow")) {
+			container.classList.remove("waterflow");
+			$(items).css({transition: "none", position: "", width: "", top: "", left: "", margin: ""});
+			if (placeholder) placeholder.remove();
+			// 先恢复文档流，再启用卡片过渡，避免跨断点时宽度和外边距从零开始动画。
+			void container.offsetHeight;
+			$(items).css("transition", "");
 		}
-		return res;
-	}
-	function getMaxHeight(){
-		let res = 0;
-		for (let i in heights) {
-			res = Math.max(res, heights[i]);
-		}
-		return res;
-	}
-	$("#primary").css("transition", "none")
-		.addClass("waterflow");
-	let $container = $("#main.article-list");
-	if (!$container.length){
 		return;
 	}
-	let $items = $container.find("article.post:not(.no-results), .shuoshuo-preview-container");
-	columns = Math.max(Math.min(columns, $items.length), 1);
-	if (columns == 1) {
-		$container.removeClass("waterflow");
-		$items.css("transition", "").css("position", "").css("width", "").css("top", "").css("left", "").css("margin", "");
-		$(".waterflow-placeholder").remove();
-	}else{
-		$container.addClass("waterflow");
-		$items.each(function(index, item) {
-			let $item = $(item);
-			$item.css("transition", "none")
-				.css("position", "absolute")
-				.css("width", "calc(" + (100 / columns) + "% - " + (10 * (columns - 1) / columns) + "px)").css("margin", 0);
-			let itemHeight = $item.outerHeight() + 10;
-			let pos = getMinHeightPosition();
-			$item.css("top", heights[getMinHeightPosition()] + "px")
-				.css("left", (pos * $item.outerWidth() + 10 * pos) + "px");
-			heights[pos] += itemHeight;
-		});
+
+	// 先统一宽度，再批量测量，避免交替读写触发每张卡片重排。
+	container.classList.add("waterflow");
+	const gap = 10;
+	const itemWidth = "calc(" + (100 / columns) + "% - " + (gap * (columns - 1) / columns) + "px)";
+	$(items).css({transition: "none", position: "absolute", width: itemWidth, margin: 0});
+	// 旧版 jQuery 在部分缩放比例下会重复计算 padding，入场动画也会缩放可视边界。
+	const heights = items.map(item => Math.max(item.offsetHeight, Math.ceil(parseFloat(getComputedStyle(item).height) || 0)));
+	const offsets = new Array(columns).fill(0);
+	items.forEach((item, index) => {
+		const column = offsets.indexOf(Math.min(...offsets));
+		item.style.top = offsets[column] + "px";
+		item.style.left = "calc(" + (100 * column / columns) + "% + " + (gap * column / columns) + "px)";
+		offsets[column] += heights[index] + gap;
+	});
+	if (!placeholder) {
+		placeholder = document.createElement("div");
+		placeholder.className = "waterflow-placeholder";
+		container.prepend(placeholder);
 	}
-	if ($(".waterflow-placeholder").length) {
-		$(".waterflow-placeholder").css("height", getMaxHeight() + "px");
-	}else{
-		$container.prepend("<div class='waterflow-placeholder' style='height: " + getMaxHeight() +"px;'></div>");
-	}
+	placeholder.style.height = Math.max(...offsets) + "px";
 }
-waterflowInit();
+
+function waterflowInit() {
+	if (argonConfig.waterflow_columns != "1") scheduleWaterflowLayout();
+}
+
 if (argonConfig.waterflow_columns != "1") {
-	$(window).resize(function(){
-		waterflowInit();
-	});
-	new MutationObserver(function(mutations, observer){
-		waterflowInit();
-	}).observe(document.querySelector("#primary"), {
-		'childList': true
-	});
+	if (window.ResizeObserver) waterflowObserver = new ResizeObserver(scheduleWaterflowLayout);
+	$(window).on("resize", scheduleWaterflowLayout);
+	$(document).on("pjax:beforeReplace", disconnectWaterflow);
+	if (document.fonts) document.fonts.ready.then(scheduleWaterflowLayout);
+	const primary = document.querySelector("#primary");
+	if (primary) new MutationObserver(scheduleWaterflowLayout).observe(primary, {childList: true});
+	waterflowLayout();
 }
 
 /*浮动按钮栏相关 (回顶等)*/
@@ -747,6 +787,79 @@ if (argonConfig.waterflow_columns != "1") {
 		setCookie("argon_card_radius", $("meta[name='theme-card-radius-origin']").attr("content"), 0);
 	});
 }();
+
+/* 只在评论表单中加载 Turnstile。PJAX 返回缓存页面时需要重新挂载。 */
+(function () {
+	let loading;
+	let current;
+
+	function loadTurnstile(){
+		if (window.turnstile && window.turnstile.render) return Promise.resolve(window.turnstile);
+		if (!loading) {
+			loading = new Promise(function(resolve, reject){
+				const script = document.createElement("script");
+				script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+				script.async = true;
+				script.onload = () => window.turnstile && window.turnstile.render ? resolve(window.turnstile) : reject();
+				script.onerror = () => { script.remove(); reject(); };
+				document.head.appendChild(script);
+			}).catch(function(error){
+				loading = null;
+				throw error;
+			});
+		}
+		return loading;
+	}
+
+	function remove(){
+		if (current && current.widgetId != null && window.turnstile){
+			window.turnstile.remove(current.widgetId);
+			current.widgetId = null;
+		}
+		current = null;
+	}
+
+	function mount(){
+		const box = document.getElementById("argon-turnstile");
+		if (current === box) return;
+		remove();
+		if (!box) return;
+		current = box;
+		const target = box.querySelector(".argon-challenge");
+		const status = box.querySelector("[role=status]");
+		const retry = box.querySelector("button");
+		target.textContent = "";
+		retry.hidden = true;
+		if (!box.dataset.sitekey){
+			status.textContent = __("暂时无法完成人机验证，请联系站点管理员。");
+			return;
+		}
+		retry.onclick = function(){ remove(); mount(); };
+		function failed(){
+			if (box !== current) return;
+			status.textContent = __("人机验证加载失败，请重试。");
+			retry.hidden = false;
+		}
+		status.textContent = __("正在加载人机验证…");
+		loadTurnstile().then(function(api){
+			if (box !== current || !box.isConnected) return;
+			status.textContent = "";
+			box.widgetId = api.render(target, {
+				sitekey: box.dataset.sitekey,
+				action: "comment",
+				theme: document.documentElement.classList.contains("darkmode") ? "dark" : "light",
+				size: target.clientWidth < 300 ? "compact" : "flexible",
+				callback: function(){ status.textContent = ""; retry.hidden = true; },
+				"retry": "never",
+				"error-callback": function(){ failed(); return true; },
+				"refresh-expired": "auto",
+				"refresh-timeout": "auto"
+			});
+		}).catch(failed);
+	}
+	$(document).on("pjax:beforeReplace", remove).on("pjax:end pjax:complete", mount);
+	$(mount);
+})();
 
 /*评论区 & 发送评论*/
 !function(){
@@ -947,7 +1060,18 @@ if (argonConfig.waterflow_columns != "1") {
 		$(".post-comment-link-container").removeClass("active");
 	});
 	$(document).on("focus" , "#post_comment_captcha" , function(){
-		$(".post-comment-captcha-container").addClass("active");
+		const input = this;
+		const box = $(input).closest(".post-comment-captcha-container").addClass("active");
+		if (input.dataset.challenge || input.loading) return;
+		input.loading = true;
+		box.attr("captcha", "…");
+		$.post(argonConfig.wp_path + "wp-admin/admin-ajax.php", {action: "get_captcha", challenge: 1}, null, "json")
+			.done(function(result){
+				if (result.id) input.dataset.challenge = result.id;
+				box.attr("captcha", result.captcha);
+			})
+			.fail(function(){ box.attr("captcha", __("加载失败，请重新点击。")); })
+			.always(function(){ input.loading = false; });
 	});
 	$(document).on("blur" , "#post_comment_captcha" , function(){
 		$(".post-comment-captcha-container").removeClass("active");
@@ -959,7 +1083,10 @@ if (argonConfig.waterflow_columns != "1") {
 		let commentName = $("#post_comment_name").val();
 		let commentEmail = $("#post_comment_email").val();
 		let commentLink = $("#post_comment_link").val();
-		let commentCaptcha = $("#post_comment_captcha").val();
+		const captcha = document.getElementById("post_comment_captcha");
+		const commentCaptcha = captcha ? captcha.value : "";
+		const verification = document.getElementById("argon-turnstile");
+		const token = $("#argon-turnstile [name='cf-turnstile-response']").val() || "";
 		let useMarkdown = false;
 		let privateMode = false;
 		let mailNotice = false;
@@ -974,7 +1101,6 @@ if (argonConfig.waterflow_columns != "1") {
 		}
 
 		let postID = $("#post_comment_post_id").val();
-		let commentCaptchaSeed = $("#post_comment_captcha_seed").val();
 
 		let isError = false;
 		let errorMsg = "";
@@ -1019,8 +1145,12 @@ if (argonConfig.waterflow_columns != "1") {
 			isError = true;
 			errorMsg += __("网站格式错误 (不是 http(s):// 开头)") + "</br>";
 		}
-		if (!$("#post_comment").hasClass("no-need-captcha")){
-			if (commentCaptcha == ""){
+		if (verification && !token){
+			isError = true;
+			errorMsg += __("请先完成人机验证。");
+		}
+		if (captcha){
+			if (commentCaptcha == "" || !captcha.dataset.challenge){
 				isError = true;
 				errorMsg += __("验证码未输入");
 			}
@@ -1085,12 +1215,23 @@ if (argonConfig.waterflow_columns != "1") {
 				url: commentLink,
 				comment_post_ID: postID,
 				comment_parent: replyID,
-				comment_captcha_seed: commentCaptchaSeed,
+				"cf-turnstile-response": token,
+				comment_captcha_id: captcha ? captcha.dataset.challenge : "",
 				comment_captcha: commentCaptcha,
 				"wp-comment-cookies-consent": "yes",
 				use_markdown: useMarkdown,
 				private_mode: privateMode,
 				enable_mailnotice: mailNotice
+			},
+			complete: function(){
+				if (verification && verification.isConnected && verification.widgetId != null && window.turnstile){
+					window.turnstile.reset(verification.widgetId);
+				}
+				if (captcha){
+					captcha.value = "";
+					delete captcha.dataset.challenge;
+					$(captcha).closest(".post-comment-captcha-container").removeAttr("captcha");
+				}
 			},
 			success: function(result){
 				$("#post_comment").removeClass("sending");
@@ -1168,9 +1309,6 @@ if (argonConfig.waterflow_columns != "1") {
 				//复位评论表单
 				cancelReply();
 				$("#post_comment_content").val("");
-				$("#post_comment_captcha_seed").val(result.newCaptchaSeed);
-				$("#post_comment_captcha + style").html(".post-comment-captcha-container:before{content: '" + result.newCaptcha + "';}");
-				$("#post_comment_captcha").val(result.newCaptchaAnswer);
 				$("body,html").animate({
 					scrollTop: $("#comment-" + result.id).offset().top - 100
 				}, 500, 'easeOutExpo');

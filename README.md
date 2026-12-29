@@ -3,13 +3,19 @@
 进行大众化修改，原有的重构分支已删除，待完善后发布   
 
 
+## 评论与页面缓存
+
+在 Argon 主题选项中搜索「评论验证」。旧站会沿用原来的开关，算术题改为点击输入框后获取。使用 Cloudflare Turnstile 时，将组件主机名设为 WordPress 首页的域名，填入 Site Key 和 Secret Key，选择 Cloudflare Turnstile 并保存。Secret Key 留空保留原值，不随设置导出。本地与开发站可选择测试模式。如果 WordPress 限制对外请求，需允许 `challenges.cloudflare.com`。
+
+匿名浏览不启动 PHP 会话。评论成功后才按需签发用于编辑和悄悄话的身份 Cookie。CDN 应遵守源站的 `private` 和 `no-store`，并对登录、评论者、密码保护和个性化 Cookie 绕过页面缓存。切换验证方式或升级主题后请刷新博客的 HTML 缓存。
+
 ## 博客静态资源
 
 博客额外使用的文件放在 [assets/blog/](assets/blog/)。`fonts/` 存放字体，`iconify-icon.min.js` 在页脚加载，`wpwebplayer.css` 和 `wpwebplayer.js` 按需引用。主题自带的样式、脚本和表情保留原路径。
 
 在 Argon 设置里将自定义 CDN 路径设为 `https://code-ext.webcache.cn/gh/imysen/argon-theme@%theme_version%/`。主题从 `style.css` 读取版本号，页脚的 Iconify 也跟随这个版本。使用本地资源或原版 Argon 的 CDN 时，Iconify 从本地主题目录加载。
 
-发布时保持 Git 标签、`style.css` 和 `info.json` 的版本一致。WordPress 附加 CSS 中的字体使用完整地址，例如 `https://code-ext.webcache.cn/gh/imysen/argon-theme@2.3.0/assets/blog/fonts/vivoSans-Regular.woff2`。切换版本前，先带博客来源地址验证 CDN，再同步更新附加 CSS 中的字体链接。
+发布时保持 Git 标签、`style.css` 和 `info.json` 的版本一致。WordPress 附加 CSS 中的字体使用完整地址，例如 `https://code-ext.webcache.cn/gh/imysen/argon-theme@2.4.0/assets/blog/fonts/vivoSans-Regular.woff2`。切换版本前，先带博客来源地址验证 CDN，再同步更新附加 CSS 中的字体链接。
 
 ---
 
