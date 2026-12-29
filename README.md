@@ -3,6 +3,16 @@
 进行大众化修改，原有的重构分支已删除，待完善后发布   
 
 
+## 博客静态资源
+
+博客额外使用的文件放在 [assets/blog/](assets/blog/)。`fonts/` 存放字体，`iconify-icon.min.js` 在页脚加载，`wpwebplayer.css` 和 `wpwebplayer.js` 按需引用。主题自带的样式、脚本和表情保留原路径。
+
+在 Argon 设置里将自定义 CDN 路径设为 `https://code-ext.webcache.cn/gh/imysen/argon-theme@%theme_version%/`。主题从 `style.css` 读取版本号，页脚的 Iconify 也跟随这个版本。使用本地资源或原版 Argon 的 CDN 时，Iconify 从本地主题目录加载。
+
+发布时保持 Git 标签、`style.css` 和 `info.json` 的版本一致。WordPress 附加 CSS 中的字体使用完整地址，例如 `https://code-ext.webcache.cn/gh/imysen/argon-theme@2.3.0/assets/blog/fonts/vivoSans-Regular.woff2`。切换版本前，先带博客来源地址验证 CDN，再同步更新附加 CSS 中的字体链接。
+
+---
+
 ![Argon](https://cdn.jsdelivr.net/gh/solstice23/cdn@master/argon_new_animate.svg)
 
 **简体中文** | [繁體中文](README_tw.md) | [English](README_en.md) | [Russian](README_ru.md)

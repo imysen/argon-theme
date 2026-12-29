@@ -7,7 +7,13 @@
 				</main>
 			</div>
 		</div>
-		<script src="<?php echo $GLOBALS['assets_path']; ?>/argontheme.js?v<?php echo $GLOBALS['theme_version']; ?>"></script>
+		<?php
+			$argon_script = $GLOBALS['assets_path'] . '/argontheme.js';
+			if (!argon_uses_blog_cdn()) {
+				$argon_script = add_query_arg('ver', $GLOBALS['theme_version'], $argon_script);
+			}
+		?>
+		<script src="<?php echo esc_url($argon_script); ?>"></script>
 		<?php if (get_option('argon_math_render') == 'mathjax3') { /*Mathjax V3*/?>
 			<script>
 				window.MathJax = {
@@ -74,13 +80,13 @@
 	</div>
 </div>
 <?php 
-	wp_enqueue_script("argonjs", $GLOBALS['assets_path'] . "/assets/js/argon.min.js", null, $GLOBALS['theme_version'], true);
+	wp_enqueue_script("argonjs", $GLOBALS['assets_path'] . "/assets/js/argon.min.js", null, argon_asset_version($GLOBALS['theme_version']), true);
+	$argon_blog_assets = argon_uses_blog_cdn() ? $GLOBALS['assets_path'] : get_template_directory_uri();
 ?>
+<script src="<?php echo esc_url($argon_blog_assets . '/assets/blog/iconify-icon.min.js'); ?>" defer></script>
 <?php wp_footer(); ?>
 </body>
 
 <?php echo get_option('argon_custom_html_foot'); ?>
 
 </html>
-
-<script src="https://code-ext.webcache.cn/gh/imysen/argon-theme@2.2.0/iconify-icon.min.js" defer></script>

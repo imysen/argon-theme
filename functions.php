@@ -11,25 +11,27 @@ add_action('after_setup_theme','theme_slug_setup');
 
 $argon_version = !(wp_get_theme() -> Template) ? wp_get_theme() -> Version : wp_get_theme(wp_get_theme() -> Template) -> Version;
 $GLOBALS['theme_version'] = $argon_version;
+// 内置 CDN 指向原版 Argon，沿用上游版本号。自定义 CDN 使用本主题版本号。
+$argon_upstream_version = '1.3.5';
 $argon_assets_path = get_option("argon_assets_path");
 switch ($argon_assets_path) {
     case "jsdelivr":
-	    $GLOBALS['assets_path'] = "https://cdn.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://cdn.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_upstream_version;
         break;
     case "fastgit":
-	    $GLOBALS['assets_path'] = "https://raw.fastgit.org/solstice23/argon-theme/v" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://raw.fastgit.org/solstice23/argon-theme/v" . $argon_upstream_version;
         break;
     case "sourcegcdn":
-	    $GLOBALS['assets_path'] = "https://gh.sourcegcdn.com/solstice23/argon-theme/v" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://gh.sourcegcdn.com/solstice23/argon-theme/v" . $argon_upstream_version;
         break;
 	case "jsdelivr_gcore":
-	    $GLOBALS['assets_path'] = "https://gcore.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://gcore.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_upstream_version;
         break;
 	case "jsdelivr_fastly":
-	    $GLOBALS['assets_path'] = "https://fastly.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://fastly.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_upstream_version;
         break;
 	case "jsdelivr_cf":
-	    $GLOBALS['assets_path'] = "https://testingcf.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_version;
+	    $GLOBALS['assets_path'] = "https://testingcf.jsdelivr.net/gh/solstice23/argon-theme@" . $argon_upstream_version;
         break;
 	case "custom":
 		$GLOBALS['assets_path'] = preg_replace('/\/$/', '', get_option("argon_custom_assets_path"));
@@ -37,6 +39,16 @@ switch ($argon_assets_path) {
 		break;
     default:
 	    $GLOBALS['assets_path'] = get_bloginfo('template_url');
+}
+
+// 已固定到博客仓库标签的资源无需再附加 WordPress 版本或文件时间戳。
+function argon_uses_blog_cdn() {
+	$suffix = '/gh/imysen/argon-theme@' . $GLOBALS['theme_version'];
+	return substr($GLOBALS['assets_path'], -strlen($suffix)) === $suffix;
+}
+
+function argon_asset_version($version) {
+	return argon_uses_blog_cdn() ? null : $version;
 }
 
 //翻译 Hook
@@ -2263,7 +2275,7 @@ function argon_init_gutenberg_blocks() {
 		'argon-gutenberg-block-backend-css',
 		$GLOBALS['assets_path'].'/gutenberg/dist/blocks.editor.build.css',
 		array('wp-edit-blocks'),
-		filemtime(get_template_directory() . '/gutenberg/dist/blocks.editor.build.css')
+		argon_asset_version(filemtime(get_template_directory() . '/gutenberg/dist/blocks.editor.build.css'))
 	);
 	register_block_type(
 		'argon/argon-gutenberg-block', array(
@@ -3051,7 +3063,7 @@ add_filter('pre_option_link_manager_enabled', '__return_true');
 
 /*登录界面 CSS*/
 function argon_login_page_style() {
-	wp_enqueue_style("argon_login_css", $GLOBALS['assets_path'] . "/login.css", null, $GLOBALS['theme_version']);
+	wp_enqueue_style("argon_login_css", $GLOBALS['assets_path'] . "/login.css", null, argon_asset_version($GLOBALS['theme_version']));
 }
 if (get_option('argon_enable_login_css') == 'true'){
 	add_action('login_head', 'argon_login_page_style');
